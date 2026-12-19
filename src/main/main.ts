@@ -8,13 +8,14 @@ import { APP_NAME, migrateUserData, useAppIdentity } from './migrate';
 import { loadNativeCore, type NativeMethod } from './native';
 import { PlaybackSources, sendspinAsLocal } from './playback-source';
 import { setUpSubsonic } from './subsonic-playback';
-import { createPlaybackTouchBar } from './touchbar';
+import { createPlaybackTouchBar, isTouchBarSetting, loadTouchBarLayout } from './touchbar';
 import { VisState } from './vis';
 import { openEqualizer, openLibrary, openPluginPrefs, openSettings } from './windows';
 import type { PlaybackState, PluginInfo, Track } from '../shared/backend';
 import type { VisId, VisSettings } from '../shared/prefs';
 
 let playbackTouchBar: ReturnType<typeof createPlaybackTouchBar> | undefined;
+let reloadTouchBarLayout: (() => void) | undefined;
 let mainWindow: BrowserWindow | undefined;
 
 // Before anything reads userData: carry settings over from the old app name.
@@ -56,7 +57,11 @@ function setUpTouchBar(): void {
   if (process.platform !== 'darwin' || !native.call) return;
   const call = native.call;
   // Buttons go to the active source (local or Music Assistant).
-  const touchBar = (playbackTouchBar = createPlaybackTouchBar(sources.call));
+  const touchBar = (playbackTouchBar = createPlaybackTouchBar(sources.call, (bar) => mainWindow?.setTouchBar(bar)));
+  // Layout from Settings > Touch Bar: now, and whenever that page changes it.
+  const loadLayout = () => loadTouchBarLayout(call).then(touchBar.setLayout).catch((err) => console.error('Touch Bar layout failed:', err));
+  void loadLayout();
+  reloadTouchBarLayout = loadLayout;
   // Catch up on local state: now (events sent before the Touch Bar existed;
   // resolves once the engine runs) and whenever local becomes the source.
   const syncLocal = () =>
@@ -124,8 +129,11 @@ ipcMain.handle('aud:open-files', async (event) => {
 ipcMain.handle('aud:native-info', () => native.info);
 
 // Transport methods follow the active source; the rest go to libaudcore.
-ipcMain.handle('aud:call', (_event, method: NativeMethod, args: unknown[]) =>
-  sources.call(method, Array.isArray(args) ? args : []));
+ipcMain.handle('aud:call', async (_event, method: NativeMethod, args: unknown[]) => {
+  const result = await sources.call(method, Array.isArray(args) ? args : []);
+  if (method === 'setConfig' && isTouchBarSetting(args)) reloadTouchBarLayout?.();
+  return result;
+});
 
 // Settings, equalizer and plugin-settings windows (native engine only).
 ipcMain.handle('aud:open-window', (event, kind: string, arg?: string) => {

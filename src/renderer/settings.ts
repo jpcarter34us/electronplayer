@@ -15,6 +15,8 @@ const VISUALIZERS: [VisId, string, string][] = [
 ];
 
 const nav = document.getElementById('nav')!;
+// Touch Bar settings only make sense on a Mac.
+const pages = PAGES.filter((p) => !p.macOnly || navigator.userAgent.includes('Macintosh'));
 const content = document.getElementById('content')!;
 const keyOf = (w: PrefWidget) => `${w.key![0] ?? ''}|${w.key![1]}`;
 
@@ -461,7 +463,7 @@ let showing = 0;
 
 async function show(hash: string): Promise<void> {
   const [pageId, tab = ''] = hash.replace(/^#/, '').split('/');
-  const page = PAGES.find((p) => p.id === pageId) ?? PAGES[0];
+  const page = pages.find((p) => p.id === pageId) ?? pages[0];
   const token = ++showing;
 
   nav.querySelectorAll('a').forEach((a) => a.setAttribute('aria-current', String(a.dataset.page === page.id)));
@@ -508,7 +510,7 @@ async function show(hash: string): Promise<void> {
   content.replaceChildren(h('h1', { textContent: page.title }), form.element);
 }
 
-for (const p of PAGES) {
+for (const p of pages) {
   const a = h('a', { href: `#${p.id}`, textContent: p.title });
   a.dataset.page = p.id;
   nav.append(a);

@@ -12,12 +12,16 @@ const check = (label: string, name: string, child = false): PrefWidget => ({ typ
 const spin = (label: string, type: 'int' | 'float', name: string, min: number, max: number, step: number, unit?: string, child = false): PrefWidget =>
   ({ type: 'spin', label, child, min, max, step, unit, ...cfg(type, name) });
 const entry = (label: string | undefined, name: string, password = false): PrefWidget => ({ type: 'entry', label, password, ...cfg('string', name) });
+// Touch Bar items live in [electron]; touchbar.ts sets their defaults.
+const touchBarItem = (label: string, item: string): PrefWidget => ({ type: 'check', label, child: true, ...cfg('bool', `touchbar_show_${item}`, 'electron') });
 const section = (label: string): PrefWidget => ({ type: 'label', label: `<b>${label}</b>` });
 
 export interface SettingsPage {
   id: string;
   title: string;
   widgets: PrefWidget[];
+  /** Shown only on macOS. */
+  macOnly?: boolean;
 }
 
 export const PAGES: SettingsPage[] = [
@@ -97,6 +101,22 @@ export const PAGES: SettingsPage[] = [
       check('Search for images matching song file name', 'use_file_cover'),
       check('Search recursively', 'recurse_for_cover'),
       spin('Search depth:', 'int', 'recurse_for_cover_depth', 0, 100, 1, undefined, true),
+    ],
+  },
+  {
+    // Read by src/main/touchbar.ts, which redraws the Touch Bar on change.
+    id: 'touch-bar',
+    title: 'Touch Bar',
+    macOnly: true,
+    widgets: [
+      section('Touch Bar Controls'),
+      { type: 'radio', label: 'Player controls', value: 0, ...cfg('int', 'touchbar_style', 'electron') },
+      touchBarItem('Previous and next buttons', 'prev_next'),
+      touchBarItem('Song title', 'title'),
+      touchBarItem('Seek bar', 'seek'),
+      touchBarItem('Elapsed time on the seek bar', 'time'),
+      touchBarItem('Volume', 'volume'),
+      { type: 'radio', label: 'QuickTime Player style (play/pause, elapsed time, wide scrubber, time remaining)', value: 1, ...cfg('int', 'touchbar_style', 'electron') },
     ],
   },
   { id: 'plugins', title: 'Plugins', widgets: [{ type: 'custom', custom: 'plugins' }] },
